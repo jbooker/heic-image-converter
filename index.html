@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HEIC to JPG Converter</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>HEIC to JPG Converter</h1>
+            <p>Convert your HEIC images to JPG format with ease</p>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <div class="upload-icon">📁</div>
+                        <p>Drag & drop HEIC files here</p>
+                        <p class="or">OR</p>
+                        <button id="browse-btn" class="browse-btn">Browse Files</button>
+                        <p class="file-types">Supports HEIC and ZIP files</p>
+                    </div>
+                </div>
+                <input type="file" id="file-input" accept=".heic,.zip" multiple style="display: none;">
+            </div>
+
+            <div class="file-list-section">
+                <h2>Uploaded Files</h2>
+                <div id="file-list" class="file-list">
+                    <!-- Files will be displayed here -->
+                </div>
+            </div>
+
+            <div class="error-message" id="error-message">
+                <!-- Error messages will appear here -->
+            </div>
+
+            <div class="convert-section">
+                <button id="convert-btn" class="convert-btn" disabled>Convert to JPG</button>
+            </div>
+
+            <div id="progress-section" class="progress-section" style="display: none;">
+                <h2>Conversion Progress</h2>
+                <div class="progress-bar">
+                    <div id="progress-bar-fill" class="progress-bar-fill"></div>
+                </div>
+                <p id="progress-text" class="progress-text">0% complete</p>
+                <div id="output-folder" class="output-folder">
+                    <!-- Output folder info will appear here -->
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 HEIC to JPG Converter. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

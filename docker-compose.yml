@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  heic-converter:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./heic-images:/app/heic-images
+      - ./output:/app/output
+    environment:
+      - FLASK_ENV=production
+    restart: unless-stopped

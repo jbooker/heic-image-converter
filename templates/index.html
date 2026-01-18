@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>HEIC to JPG Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            margin: 20px 0;
+            transition: border-color 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #007bff;
+        }
+        .upload-area.highlight {
+            border-color: #007bff;
+            background-color: #f0f8ff;
+        }
+        input[type="file"] {
+            margin: 20px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .flash-messages {
+            margin: 20px 0;
+        }
+        .flash {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .flash-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .flash-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .instructions {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .progress-section {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background-color: #e9ecef;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #007bff, #0056b3);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        .progress-text {
+            color: #666;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>HEIC to JPG Converter</h1>
+        
+        <div class="instructions">
+            <h3>How to use:</h3>
+            <ol>
+                <li>Collect all your HEIC files in a single ZIP archive</li>
+                <li>Upload the ZIP file using the button below</li>
+                <li>Download the converted JPG files when processing is complete</li>
+            </ol>
+        </div>
+        
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+        
+        <form method="post" action="/convert" enctype="multipart/form-data" id="uploadForm">
+            <div class="upload-area" id="uploadArea">
+                <p>Drag & drop your ZIP file here or click to browse</p>
+                <input type="file" name="zip_file" id="zipFile" accept=".zip" required style="display: none;">
+                <div id="fileName" style="margin: 10px 0; color: #007bff;"></div>
+                <div style="margin: 15px 0;">
+                    <label for="filePrefix" style="display: block; margin-bottom: 5px; text-align: left;">Custom filename prefix (optional):</label>
+                    <input type="text" id="filePrefix" name="file_prefix" placeholder="e.g., house" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px;">
+                    <small style="display: block; margin-top: 5px; color: #666; text-align: left;">Leave blank to keep original names, or enter a prefix like "vacation" for vacation_1.jpg, vacation_2.jpg, etc.</small>
+                </div>
+                <button type="submit">Convert HEIC files to JPG</button>
+            </div>
+        </form>
+        
+        <div class="progress-section" id="progressSection">
+            <h3>Converting Images...</h3>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <p class="progress-text" id="progressText">0 / 0 files converted</p>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const zipFile = document.getElementById('zipFile');
+        const fileName = document.getElementById('fileName');
+        const filePrefix = document.getElementById('filePrefix');
+        const submitButton = document.querySelector('button[type="submit"]');
+        const uploadForm = document.getElementById('uploadForm');
+        const progressSection = document.getElementById('progressSection');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        
+        let jobId = null;
+        let progressInterval = null;
+        
+        // Update file name display
+        function updateFileName() {
+            if (zipFile.files.length > 0) {
+                fileName.textContent = 'Selected: ' + zipFile.files[0].name;
+            } else {
+                fileName.textContent = '';
+            }
+        }
+        
+        zipFile.addEventListener('change', updateFileName);
+        
+        // Handle form submission with AJAX
+        uploadForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (!zipFile.files.length) return;
+            
+            // Generate job ID
+            jobId = Date.now().toString();
+            
+            // Show progress section
+            uploadForm.style.display = 'none';
+            progressSection.style.display = 'block';
+            
+            // Create FormData
+            const formData = new FormData();
+            formData.append('zip_file', zipFile.files[0]);
+            if (filePrefix.value.trim()) {
+                formData.append('file_prefix', filePrefix.value.trim());
+            }
+            formData.append('job_id', jobId);
+            
+            // Start checking progress
+            progressInterval = setInterval(checkProgress, 500);
+            
+            // Upload file
+            fetch('/convert', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.blob())
+            .then(blob => {
+                // Stop checking progress
+                clearInterval(progressInterval);
+                
+                // Download the file
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = zipFile.files[0].name.replace('.zip', '_converted.zip');
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                // Reset form
+                setTimeout(() => {
+                    uploadForm.style.display = 'block';
+                    progressSection.style.display = 'none';
+                    jobId = null;
+                    progressFill.style.width = '0%';
+                    progressText.textContent = '0 / 0 files converted';
+                    uploadForm.reset();
+                    fileName.textContent = '';
+                }, 1000);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                alert('Error converting files: ' + error);
+                uploadForm.style.display = 'block';
+                progressSection.style.display = 'none';
+            });
+        });
+        
+        function checkProgress() {
+            if (!jobId) return;
+            
+            fetch('/progress/' + jobId)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.total > 0) {
+                        const percent = (data.current / data.total) * 100;
+                        progressFill.style.width = percent + '%';
+                        progressText.textContent = data.current + ' / ' + data.total + ' files converted';
+                    }
+                })
+                .catch(() => {
+                    // Ignore errors during progress checking
+                });
+        }
+        
+        // Update file name display
+        function updateFileName() {
+            if (zipFile.files.length > 0) {
+                fileName.textContent = 'Selected: ' + zipFile.files[0].name;
+            } else {
+                fileName.textContent = '';
+            }
+        }
+        
+        zipFile.addEventListener('change', updateFileName);
+        
+        // Handle drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('highlight');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('highlight');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('highlight');
+            
+            if (e.dataTransfer.files.length) {
+                zipFile.files = e.dataTransfer.files;
+                updateFileName();
+            }
+        });
+        
+        // Click on upload area (but not button or text input) to show file dialog
+        uploadArea.addEventListener('click', (e) => {
+            if (e.target !== submitButton && !submitButton.contains(e.target) && 
+                e.target !== filePrefix && e.target.tagName !== 'INPUT' && 
+                e.target.tagName !== 'LABEL' && e.target.tagName !== 'SMALL') {
+                zipFile.click();
+            }
+        });
+    </script>
+</body>
+</html>
